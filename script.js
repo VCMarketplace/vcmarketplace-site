@@ -53,6 +53,200 @@
     });
   });
 
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Cases carousel: two cards on desktop, one card on smaller screens.
+  const caseCarousel = document.querySelector('[data-case-carousel]');
+  const caseTrack = document.getElementById('caseTrack');
+  const caseViewport = document.getElementById('caseViewport');
+
+  if (caseCarousel && caseTrack && caseViewport) {
+    const originalCards = [...caseTrack.querySelectorAll('.case-card')];
+    const pagination = caseCarousel.querySelector('.case-carousel__pagination');
+    const previousButton = caseCarousel.querySelector('[data-case-prev]');
+    const nextButton = caseCarousel.querySelector('[data-case-next]');
+    const count = originalCards.length;
+    const cloneCount = Math.min(2, count);
+    let index = cloneCount;
+    let isAnimating = false;
+    let timer = null;
+    let isHovered = false;
+    let isFocused = false;
+    let isInView = false;
+    let swipeStart = null;
+
+    const modulo = (value, divisor) => ((value % divisor) + divisor) % divisor;
+    const getStep = () => {
+      const firstCard = caseTrack.querySelector('.case-card');
+      if (!firstCard) return 0;
+      const gap = parseFloat(getComputedStyle(caseTrack).columnGap || getComputedStyle(caseTrack).gap) || 0;
+      return firstCard.getBoundingClientRect().width + gap;
+    };
+    const setPosition = (animate = true) => {
+      caseTrack.style.transition = animate && !prefersReducedMotion ? '' : 'none';
+      caseTrack.style.transform = `translate3d(${-index * getStep()}px, 0, 0)`;
+      if (!animate || prefersReducedMotion) {
+        caseTrack.getBoundingClientRect();
+        caseTrack.style.transition = '';
+      }
+    };
+    const updatePagination = () => {
+      const activeIndex = modulo(index - cloneCount, count);
+      pagination?.querySelectorAll('.case-carousel__dot').forEach((dot, dotIndex) => {
+        dot.setAttribute('aria-pressed', String(dotIndex === activeIndex));
+      });
+    };
+    const normalizeLoopPosition = () => {
+      const normalizedIndex = cloneCount + modulo(index - cloneCount, count);
+      if (normalizedIndex !== index) {
+        index = normalizedIndex;
+        setPosition(false);
+      }
+      updatePagination();
+    };
+    const finishMove = () => {
+      if (!isAnimating) return;
+      isAnimating = false;
+      normalizeLoopPosition();
+    };
+    const moveTo = targetIndex => {
+      if (isAnimating || count < 2 || targetIndex === index) return;
+      if (prefersReducedMotion) {
+        index = cloneCount + modulo(targetIndex - cloneCount, count);
+        setPosition(false);
+        updatePagination();
+        return;
+      }
+      index = targetIndex;
+      isAnimating = true;
+      updatePagination();
+      setPosition(true);
+      let finished = false;
+      const complete = () => {
+        if (finished) return;
+        finished = true;
+        caseTrack.removeEventListener('transitionend', onTransitionEnd);
+        clearTimeout(fallbackTimer);
+        finishMove();
+      };
+      const onTransitionEnd = event => {
+        if (event.target === caseTrack && event.propertyName === 'transform') complete();
+      };
+      const fallbackTimer = setTimeout(complete, 850);
+      caseTrack.addEventListener('transitionend', onTransitionEnd);
+    };
+    const goNext = () => moveTo(index + 1);
+    const goPrevious = () => moveTo(index - 1);
+    const goTo = target => {
+      const current = modulo(index - cloneCount, count);
+      const forward = modulo(target - current, count);
+      const backward = modulo(current - target, count);
+      if (forward <= backward) moveTo(index + forward);
+      else moveTo(index - backward);
+    };
+    const stopAutoplay = () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+    };
+    const startAutoplay = () => {
+      stopAutoplay();
+      if (prefersReducedMotion || document.hidden || isHovered || isFocused || !isInView || count < 2) return;
+      timer = setInterval(goNext, 6000);
+    };
+
+    // Duplicate the final and first cards to make both ends loop seamlessly.
+    const makeClone = card => {
+      const clone = card.cloneNode(true);
+      clone.dataset.clone = 'true';
+      clone.setAttribute('aria-hidden', 'true');
+      clone.setAttribute('inert', '');
+      clone.inert = true;
+      clone.classList.remove('reveal');
+      clone.removeAttribute('data-delay');
+      clone.removeAttribute('data-tilt');
+      clone.querySelectorAll('a,button,[tabindex]').forEach(element => element.setAttribute('tabindex', '-1'));
+      return clone;
+    };
+    const leadingClones = originalCards.slice(-cloneCount).map(makeClone);
+    const trailingClones = originalCards.slice(0, cloneCount).map(makeClone);
+    caseTrack.prepend(...leadingClones);
+    caseTrack.append(...trailingClones);
+
+    originalCards.forEach((card, cardIndex) => {
+      const dot = document.createElement('button');
+      const name = card.querySelector('.case-tag')?.textContent.trim() || `case ${cardIndex + 1}`;
+      dot.type = 'button';
+      dot.className = 'case-carousel__dot';
+      dot.setAttribute('aria-label', `Mostrar case ${cardIndex + 1}: ${name}`);
+      dot.setAttribute('aria-pressed', String(cardIndex === 0));
+      dot.addEventListener('click', () => {
+        goTo(cardIndex);
+        startAutoplay();
+      });
+      pagination?.append(dot);
+    });
+
+    previousButton?.addEventListener('click', () => { goPrevious(); startAutoplay(); });
+    nextButton?.addEventListener('click', () => { goNext(); startAutoplay(); });
+    caseCarousel.addEventListener('keydown', event => {
+      if (event.key === 'ArrowLeft') { event.preventDefault(); goPrevious(); startAutoplay(); }
+      if (event.key === 'ArrowRight') { event.preventDefault(); goNext(); startAutoplay(); }
+    });
+
+    caseCarousel.addEventListener('mouseenter', () => { isHovered = true; stopAutoplay(); });
+    caseCarousel.addEventListener('mouseleave', () => { isHovered = false; startAutoplay(); });
+    caseCarousel.addEventListener('focusin', () => { isFocused = true; stopAutoplay(); });
+    caseCarousel.addEventListener('focusout', () => {
+      window.setTimeout(() => {
+        isFocused = caseCarousel.contains(document.activeElement);
+        startAutoplay();
+      }, 0);
+    });
+
+    caseViewport.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse') return;
+      swipeStart = { x: event.clientX, y: event.clientY };
+      if (caseViewport.setPointerCapture) caseViewport.setPointerCapture(event.pointerId);
+    });
+    caseViewport.addEventListener('pointerup', event => {
+      if (!swipeStart) return;
+      const deltaX = event.clientX - swipeStart.x;
+      const deltaY = event.clientY - swipeStart.y;
+      if (Math.abs(deltaX) > 42 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+        if (deltaX < 0) goNext();
+        else goPrevious();
+        startAutoplay();
+      }
+      swipeStart = null;
+    });
+    caseViewport.addEventListener('pointercancel', () => { swipeStart = null; });
+
+    document.addEventListener('visibilitychange', startAutoplay);
+    window.addEventListener('resize', () => {
+      const activeIndex = modulo(index - cloneCount, count);
+      index = cloneCount + activeIndex;
+      isAnimating = false;
+      setPosition(false);
+      updatePagination();
+      startAutoplay();
+    });
+
+    if ('IntersectionObserver' in window) {
+      const carouselObserver = new IntersectionObserver(entries => {
+        isInView = entries[0].isIntersecting;
+        if (isInView) startAutoplay();
+        else stopAutoplay();
+      }, { threshold: 0.18 });
+      carouselObserver.observe(caseCarousel);
+    } else {
+      isInView = true;
+    }
+
+    setPosition(false);
+    updatePagination();
+    startAutoplay();
+  }
+
   // Light follows the pointer inside service cards.
   document.querySelectorAll('.solution-card').forEach(card => {
     card.addEventListener('pointermove', event => {
@@ -82,7 +276,6 @@
     });
   }
 
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const hasGsap = Boolean(window.gsap && window.ScrollTrigger);
 
   const formatNumber = (value, mode) => {
@@ -208,7 +401,7 @@
     }
 
     // Cases enter with a more editorial, Maven-like reveal.
-    document.querySelectorAll('.case-card').forEach((card, index) => {
+    document.querySelectorAll('.case-card:not([data-clone="true"])').forEach((card, index) => {
       gsap.from(card.querySelector('.case-card__image img'), {
         scale: 1.12,
         duration: 1.1,

@@ -500,3 +500,34 @@ body::before{content:"";position:fixed;inset:0;z-index:-3;pointer-events:none;ba
     min-height:auto;
   }
 }
+
+/* =========================================================
+   V8 — carrossel de cases (5 projetos)
+   ========================================================= */
+.case-carousel{position:relative}
+.case-carousel__viewport{width:100%;overflow:hidden;touch-action:pan-y;overscroll-behavior-x:contain}
+.case-grid{display:flex;align-items:stretch;gap:22px;perspective:none;transition:transform .72s cubic-bezier(.22,.68,.2,1);will-change:transform}
+.case-grid>.case-card{flex:0 0 calc((100% - 22px)/2);width:calc((100% - 22px)/2);min-width:0;height:auto}
+.case-carousel__controls{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:24px}
+.case-carousel__pagination{display:flex;align-items:center;gap:8px}
+.case-carousel__dot{width:7px;height:7px;padding:0;border:0;border-radius:99px;background:#454550;cursor:pointer;transition:width .28s ease,background .28s ease,box-shadow .28s ease}
+.case-carousel__dot[aria-pressed="true"]{width:27px;background:linear-gradient(90deg,var(--blue),var(--purple),var(--pink));box-shadow:0 0 14px rgba(141,76,255,.35)}
+.case-carousel__arrows{display:flex;align-items:center;gap:9px}
+.case-carousel__arrow{width:43px;height:43px;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:#09090d;color:#d8d9e0;font-size:1.12rem;line-height:1;cursor:pointer;transition:border-color .25s ease,background .25s ease,color .25s ease,transform .25s ease}
+.case-carousel__arrow:hover{border-color:rgba(141,76,255,.55);background:rgba(141,76,255,.09);color:#fff;transform:translateY(-2px)}
+.case-carousel__arrow:focus-visible,.case-carousel__dot:focus-visible{outline:2px solid #a875ff;outline-offset:4px}
+.case-carousel__viewport:focus-visible{outline:1px solid rgba(168,117,255,.6);outline-offset:5px;border-radius:23px}
+.case-card__image img{user-select:none;-webkit-user-drag:none}
+
+@media (max-width:1040px){
+  .case-grid{gap:16px}
+  .case-grid>.case-card{flex-basis:100%;width:100%}
+  .case-carousel__controls{margin-top:20px}
+}
+@media (max-width:760px){
+  .case-carousel__controls{justify-content:space-between}
+  .case-carousel__arrow{width:40px;height:40px}
+}
+@media (prefers-reduced-motion:reduce){
+  .case-grid,.case-carousel__dot,.case-carousel__arrow{transition:none!important}
+}
