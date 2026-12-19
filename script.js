@@ -151,7 +151,7 @@
     const startAutoplay = () => {
       stopAutoplay();
       if (prefersReducedMotion || document.hidden || isHovered || isFocused || !isInView || count < 2) return;
-      timer = setInterval(goNext, 6000);
+      timer = setInterval(goNext, 3000);
     };
 
     // Duplicate the final and first cards to make both ends loop seamlessly.
